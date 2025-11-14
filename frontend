@@ -1,0 +1,211 @@
+1. package.json
+{
+  "name": "store-rating-frontend",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.22.3"
+  }
+}
+
+ 2. vite.config.js
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()]
+});
+
+ 3. src/main.jsx
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App";
+import { BrowserRouter } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <BrowserRouter>
+    <AuthProvider>
+      <App />
+    </AuthProvider>
+  </BrowserRouter>
+);
+
+ 4. src/context/AuthContext.jsx
+import { createContext, useState } from "react";
+
+export const AuthContext = createContext();
+
+export const AuthProvider = ({ children }) => {
+  const [token, setToken] = useState(localStorage.getItem("token"));
+  const [role, setRole] = useState(localStorage.getItem("role"));
+
+  const login = (tk, rl) => {
+    localStorage.setItem("token", tk);
+    localStorage.setItem("role", rl);
+    setToken(tk);
+    setRole(rl);
+  };
+
+  const logout = () => {
+    localStorage.clear();
+    setToken(null);
+    setRole(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ token, role, login, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+ 5. src/App.jsx
+import { Routes, Route, Navigate } from "react-router-dom";
+import Signup from "./pages/Signup";
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import Stores from "./pages/Stores";
+import AdminDashboard from "./pages/AdminDashboard";
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/login" />} />
+      <Route path="/signup" element={<Signup />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/stores" element={<Stores />} />
+      <Route path="/admin" element={<AdminDashboard />} />
+    </Routes>
+  );
+}
+
+ 6. axios config — src/api.js
+import axios from "axios";
+
+const api = axios.create({
+  baseURL: "http://localhost:5000",
+});
+
+api.interceptors.request.use((req) => {
+  const token = localStorage.getItem("token");
+  if (token) req.headers.Authorization = `Bearer ${token}`;
+  return req;
+});
+
+export default api;
+
+ 7. Login page — src/pages/Login.jsx
+import { useState, useContext } from "react";
+import api from "../api";
+import { AuthContext } from "../context/AuthContext";
+import { useNavigate } from "react-router-dom";
+
+export default function Login() {
+  const [form, setForm] = useState({ email: "", password: "" });
+  const { login } = useContext(AuthContext);
+  const nav = useNavigate();
+
+  const submit = async () => {
+    const res = await api.post("/auth/login", form);
+    login(res.data.token, res.data.role);
+
+    if (res.data.role === "admin") nav("/admin");
+    else nav("/stores");
+  };
+
+  return (
+    <div>
+      <h2>Login</h2>
+      <input placeholder="Email" onChange={e => setForm({...form, email:e.target.value})}/>
+      <input placeholder="Password" type="password" onChange={e => setForm({...form, password:e.target.value})}/>
+      <button onClick={submit}>Login</button>
+    </div>
+  );
+}
+
+ 8. Signup page — src/pages/Signup.jsx
+import { useState } from "react";
+import api from "../api";
+import { useNavigate } from "react-router-dom";
+
+export default function Signup() {
+  const [form, setForm] = useState({
+    name: "", email: "", password: "", address: ""
+  });
+  const nav = useNavigate();
+
+  const submit = async () => {
+    await api.post("/auth/signup", form);
+    nav("/login");
+  };
+
+  return (
+    <div>
+      <h2>Signup</h2>
+      <input placeholder="Name" onChange={e => setForm({...form, name:e.target.value})}/>
+      <input placeholder="Email" onChange={e => setForm({...form, email:e.target.value})}/>
+      <input placeholder="Address" onChange={e => setForm({...form, address:e.target.value})}/>
+      <input placeholder="Password" type="password"
+        onChange={e => setForm({...form, password:e.target.value})}/>
+      <button onClick={submit}>Sign Up</button>
+    </div>
+  );
+}
+
+ 9. Stores page — src/pages/Stores.jsx
+import { useEffect, useState } from "react";
+import api from "../api";
+
+export default function Stores() {
+  const [stores, setStores] = useState([]);
+  const [rating, setRating] = useState({});
+
+  const load = async () => {
+    const res = await api.get("/stores");
+    setStores(res.data);
+  };
+
+  const submitRating = async (storeId) => {
+    await api.post("/stores/rate", {
+      storeId,
+      rating: rating[storeId]
+    });
+    load();
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  return (
+    <div>
+      <h2>Stores</h2>
+      {stores.map(s => (
+        <div key={s.id}>
+          <h3>{s.name}</h3>
+          <p>{s.address}</p>
+          <p>Overall Rating: {
+            s.Ratings.length
+              ? (s.Ratings.reduce((a,b)=>a+b.rating,0) / s.Ratings.length).toFixed(1)
+              : "No rating"
+          }</p>
+
+          <input type="number"
+            min="1" max="5"
+            onChange={e => setRating({...rating, [s.id]: e.target.value})}
+          />
+          <button onClick={() => submitRating(s.id)}>Submit Rating</button>
+        </div>
+      ))}
+    </div>
+  );
+}
