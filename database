@@ -1,0 +1,67 @@
+DROP TABLE IF EXISTS ratings;
+DROP TABLE IF EXISTS stores;
+DROP TABLE IF EXISTS users;
+
+2. USERS TABLE 
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(60) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    address VARCHAR(400),
+    role ENUM('ADMIN', 'USER', 'OWNER') NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CHECK (CHAR_LENGTH(name) >= 20)
+);
+3. STORES TABLE 
+CREATE TABLE stores (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    address VARCHAR(400),
+    owner_id INT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_store_owner
+        FOREIGN KEY (owner_id) REFERENCES users(id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+);
+4. RATINGS TABLE 
+CREATE TABLE ratings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    store_id INT NOT NULL,
+    user_id INT NOT NULL,
+    rating INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CHECK (rating BETWEEN 1 AND 5),
+
+    CONSTRAINT fk_rating_store
+        FOREIGN KEY (store_id) REFERENCES stores(id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_rating_user
+        FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    UNIQUE (store_id, user_id)
+);
+ 5. SEED DATA
+INSERT INTO users (name, email, password, address, role) VALUES
+('System Administrator One', 'admin@example.com', 'hashed_password_here', 'Admin Address', 'ADMIN'),
+('Normal User Example One', 'user@example.com', 'hashed_password_here', 'User Address', 'USER'),
+('Store Owner Example One', 'owner@example.com', 'hashed_password_here', 'Owner Address', 'OWNER');
+
+INSERT INTO stores (name, email, address, owner_id) VALUES
+('Super Mart', 'supermart@store.com', 'Market Road, Delhi', 3),
+('Mega Store', 'megastore@store.com', 'City Center, Mumbai', 3);
+
+INSERT INTO ratings (store_id, user_id, rating) VALUES
+(1, 2, 5),
+(2, 2, 4);
